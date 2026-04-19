@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTG Deck Optimizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c86a;
+    --gold-dim: #7a6230;
+    --dark: #0d0b08;
+    --darker: #080603;
+    --panel: #13110d;
+    --panel2: #1a1710;
+    --border: rgba(201,168,76,0.2);
+    --border-bright: rgba(201,168,76,0.5);
+    --text: #d4c9a8;
+    --text-dim: #7a7060;
+    --red: #c0392b;
+    --blue: #2980b9;
+    --green: #27ae60;
+    --white: #c8c0b0;
+    --black: #555;
+    --colorless: #8e8e8e;
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--darker);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    font-size: 16px;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(201,168,76,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(201,168,76,0.03) 0%, transparent 50%);
+  }
+
+  .app {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px 60px;
+  }
+
+  header {
+    text-align: center;
+    padding: 40px 0 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80px;
+    height: 2px;
+    background: var(--gold);
+    box-shadow: 0 0 12px var(--gold);
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 30px rgba(201,168,76,0.3);
+  }
+
+  .tagline {
+    font-style: italic;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 720px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(201,168,76,0.04);
+  }
+
+  .panel-header h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .panel-icon {
+    font-size: 16px;
+    opacity: 0.8;
+  }
+
+  .panel-body { padding: 20px; }
+
+  /* Input area */
+  textarea {
+    width: 100%;
+    height: 280px;
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 14px;
+    resize: vertical;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  textarea:focus { border-color: var(--border-bright); }
+  textarea::placeholder { color: var(--text-dim); }
+
+  .format-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .format-btn {
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .format-btn:hover { border-color: var(--border-bright); color: var(--text); }
+  .format-btn.active {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: rgba(201,168,76,0.08);
+  }
+
+  .analyze-btn {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px;
+    background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+    border: none;
+    border-radius: var(--radius);
+    color: var(--darker);
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 2px 12px rgba(201,168,76,0.2);
+  }
+
+  .analyze-btn:hover {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    box-shadow: 0 4px 20px rgba(201,168,76,0.35);
+    transform: translateY(-1px);
+  }
+
+  .analyze-btn:active { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Deck preview */
+  .deck-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .stat-pill {
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--gold);
+    line-height: 1;
+    font-family: 'Cinzel', serif;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+    margin-top: 3px;
+    font-family: 'Cinzel', serif;
+  }
+
+  /* Mana curve */
+  .curve-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 80px;
+    margin: 4px 0 6px;
+  }
+
+  .curve-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .curve-bar {
+    width: 100%;
+    background: linear-gradient(to top, var(--gold-dim), var(--gold));
+    border-radius: 2px 2px 0 0;
+    transition: height 0.4s cubic-bezier(0.4,0,0.2,1);
+    min-height: 2px;
+    position: relative;
+  }
+
+  .curve-bar-count {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: 'Cinzel', serif;
+  }
+
+  .curve-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  /* Color pips */
+  .color-spread {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .color-pip {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.15);
+    position: relative;
+  }
+
+  .pip-W { background: #c8c0b0; color: #333; }
+  .pip-U { background: #2980b9; color: #fff; }
+  .pip-B { background: #2a2a2a; color: #bbb; border-color: #555; }
+  .pip-R { background: #c0392b; color: #fff; }
+  .pip-G { background: #27ae60; color: #fff; }
+  .pip-C { background: #555; color: #ccc; }
+
+  /* Card list */
+  .card-list { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; max-height: 300px; overflow-y: auto; }
+
+  .card-list::-webkit-scrollbar { width: 4px; }
+  .card-list::-webkit-scrollbar-track { background: var(--darker); }
+  .card-list::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 2px; }
+
+  .card-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: 3px;
+    transition: background 0.1s;
+    font-size: 14px;
+  }
+
+  .card-row:hover { background: rgba(201,168,76,0.06); }
+
+  .card-count {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    color: var(--gold);
+    min-width: 20px;
+    text-align: right;
+  }
+
+  .card-name { flex: 1; color: var(--text); }
+  .card-type-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.05em;
+    border: 1px solid;
+  }
+
+  .tag-creature { border-color: #27ae60; color: #27ae60; background: rgba(39,174,96,0.08); }
+  .tag-land { border-color: #7a6230; color: #c9a84c; background: rgba(201,168,76,0.08); }
+  .tag-spell { border-color: #2980b9; color: #5ba0d0; background: rgba(41,128,185,0.08); }
+
+  /* Analysis output */
+  #analysis-panel { grid-column: 1 / -1; }
+
+  .loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 40px;
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Analysis sections */
+  .analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 20px;
+    margin-top: 4px;
+  }
+
+  .analysis-section {
+    background: var(--darker);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .analysis-section h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .analysis-section p, .analysis-section li {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .analysis-section ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+
+  .analysis-section li::before {
+    content: '◆ ';
+    color: var(--gold-dim);
+    font-size: 10px;
+  }
+
+  .grade-badge {
+    display: inline-block;
+    font-family: 'Cinzel', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(201,168,76,0.5);
+    margin-bottom: 6px;
+  }
+
+  .swap-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
+  .swap-arrow { color: var(--gold); font-size: 18px; margin-top: 1px; }
+
+  .swap-details { flex: 1; }
+  .swap-out { color: #c0392b; font-weight: 600; font-size: 13px; }
+  .swap-in  { color: #27ae60; font-weight: 600; font-size: 13px; }
+  .swap-reason { color: var(--text-dim); font-size: 13px; margin-top: 3px; line-height: 1.4; }
+
+  .tag-new { background: rgba(39,174,96,0.15); border-color: #27ae60; color: #27ae60; }
+
+  .error-msg {
+    padding: 20px;
+    background: rgba(192,57,43,0.1);
+    border: 1px solid rgba(192,57,43,0.3);
+    border-radius: var(--radius);
+    color: #e74c3c;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .placeholder-state {
+    padding: 40px;
+    text-align: center;
+    color: var(--text-dim);
+    font-style: italic;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+
+  .score-bar-wrap { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .score-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .score-label { width: 100px; color: var(--text-dim); }
+  .score-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; background: linear-gradient(to right, var(--gold-dim), var(--gold)); border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .score-val { width: 28px; text-align: right; color: var(--gold); font-family: 'Cinzel', serif; font-size: 12px; }
+
+  .section-full { grid-column: 1 / -1; }
+
+  .example-link {
+    display: inline-block;
+    margin-top: 10px;
+    color: var(--gold-dim);
+    text-decoration: none;
+    font-size: 13px;
+    cursor: pointer;
+    border-bottom: 1px dashed var(--gold-dim);
+    transition: color 0.15s;
+  }
+  .example-link:hover { color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>⚔ MTG Deck Optimizer</h1>
+    <div class="tagline">Powered by card data &amp; AI analysis</div>
+  </header>
+
+  <div class="main-grid">
+    <!-- Input panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">📜</span>
+        <h2>Your Decklist</h2>
+      </div>
+      <div class="panel-body">
+        <textarea id="decklist" placeholder="Paste your MTGA decklist here...
+
+Example format:
+4 Lightning Bolt
+4 Monastery Swiftspear
+4 Goblin Guide
+20 Mountain
+
+Or use the example below ↓"></textarea>
+
+        <div style="margin-top:8px">
+          <a class="example-link" onclick="loadExample()">Load example deck (Mono-Red Aggro)</a>
+        </div>
+
+        <div class="format-row">
+          <button class="format-btn active" onclick="setFormat('Standard', this)">Standard</button>
+          <button class="format-btn" onclick="setFormat('Historic', this)">Historic</button>
+          <button class="format-btn" onclick="setFormat('Explorer', this)">Explorer</button>
+          <button class="format-btn" onclick="setFormat('Alchemy', this)">Alchemy</button>
+          <button class="format-btn" onclick="setFormat('Timeless', this)">Timeless</button>
+        </div>
+
+        <button class="analyze-btn" id="analyzeBtn" onclick="analyzeDeck()">
+          ✦ Analyze &amp; Optimize Deck
+        </button>
+      </div>
+    </div>
+
+    <!-- Deck preview panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">📊</span>
+        <h2>Deck Preview</h2>
+      </div>
+      <div class="panel-body" id="deckPreview">
+        <div class="placeholder-state">
+          Paste a decklist to see<br>your deck breakdown here
+        </div>
+      </div>
+    </div>
+
+    <!-- Analysis panel (full width) -->
+    <div class="panel" id="analysis-panel">
+      <div class="panel-header">
+        <span class="panel-icon">🔮</span>
+        <h2>AI Analysis &amp; Recommendations</h2>
+      </div>
+      <div class="panel-body" id="analysisOutput">
+        <div class="placeholder-state">
+          Your analysis will appear here after you click<br>
+          <strong style="color:var(--gold-dim)">Analyze &amp; Optimize Deck</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedFormat = 'Standard';
+
+const EXAMPLE_DECK = `4 Monastery Swiftspear
+4 Goblin Guide
+4 Eidolon of the Great Revel
+4 Lightning Bolt
+4 Shard Volley
+4 Skullcrack
+4 Searing Blaze
+4 Rift Bolt
+4 Lava Spike
+4 Light Up the Stage
+4 Inspiring Vantage
+4 Sacred Foundry
+12 Mountain`;
+
+function setFormat(f, btn) {
+  selectedFormat = f;
+  document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function loadExample() {
+  document.getElementById('decklist').value = EXAMPLE_DECK;
+  parseAndPreviewDeck(EXAMPLE_DECK);
+}
+
+// Live preview on input
+document.getElementById('decklist').addEventListener('input', function() {
+  parseAndPreviewDeck(this.value);
+});
+
+function parseDecklistText(text) {
+  const lines = text.trim().split('\n');
+  const cards = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('//') || trimmed.toLowerCase().startsWith('deck') || trimmed.toLowerCase().startsWith('sideboard') || trimmed.toLowerCase().startsWith('companion')) continue;
+    const match = trimmed.match(/^(\d+)\s+(.+?)(?:\s+\([A-Z0-9]+\)\s+\d+)?$/);
+    if (match) {
+      cards.push({ count: parseInt(match[1]), name: match[2].trim() });
+    }
+  }
+  return cards;
+}
+
+function guessCardType(name) {
+  const lower = name.toLowerCase();
+
+  // Land detection: basic lands + common dual/utility land name patterns
+  const landNames = ['mountain','island','swamp','plains','forest','gate','tower','haven','grove','strand','ruins','keep','vale','crossing','vista','expanse','pool','harbor','bay','peak','cavern','foundry','arena','vantage','palace','farm','manor','camp','den','pier','reef','grave','pathway','triome','temple','spire','canal','summit','retreat','cemetery','catacomb','shambling vent','hissing quagmire','sunken hollow','smoldering marsh','needle spires','canopy vista','cinder glade','prairie stream','fetid pools','irrigated farmland','scattered groves','sheltered thicket','cycling'];
+  if (landNames.some(k => lower.includes(k))) return 'land';
+
+  // Known creatures (expand as needed)
+  const knownCreatures = [
+    'swiftspear','goblin guide','eidolon','monastery','nighthawk','vampire nighthawk',
+    'deep-cavern bat','unstoppable slasher','momentum breaker','merfolk','wizard',
+    'shaman','warrior','rogue','soldier','beast','bird','elemental','sphinx','giant',
+    'troll','elf','zombie','dragon','angel','demon','knight','cleric','druid','ranger',
+    'artificer','advisor','ally','archer','assassin','barbarian','berserker','centaur',
+    'champion','construct','dwarf','faerie','goblin','griffin','human','hydra','imp',
+    'insect','kor','leviathan','mage','minotaur','monk','mutant','mystic','naga',
+    'ninja','ogre','orc','pegasus','phoenix','pirate','plant','praetor','scout',
+    'serpent','shapeshifter','skeleton','sliver','snake','specter','spider','spirit',
+    'titan','treefolk','unicorn','vampire','vedalken','viashino','viashkan',
+    // specific well-known cards
+    'bandit\'s talent','seeker\'s folly',
+  ];
+  if (knownCreatures.some(k => lower.includes(k))) return 'creature';
+
+  // Anything with "Downfall", "Scatter", "Pierce", "Snare", "Ahead", "Sound",
+  // "Hunger", "Duress", "Pilfer", "Cruelty", "Rupture", "Quench", "Out", "Negotiation" = spell
+  return 'spell';
+}
+
+function getColors(cards) {
+  const colorMap = {
+    W: ['plains','vantage','foundry','temple of triumph','sacred foundry','hallowed fountain','godless shrine','inspiring vantage','clifftop retreat','sunpetal grove','isolated chapel'],
+    U: ['island','fountain','haven','hallowed','glacial','watery grave','drowned catacomb','hinterland harbor'],
+    B: ['swamp','tomb','shrine','watery','godless','overgrown','dragonskull','blood crypt','isolated chapel','woodland cemetery'],
+    R: ['mountain','shard','bolt','lava','rift','skullcrack','eidolon','swiftspear','goblin guide','blood crypt','sacred foundry','inspiring vantage','spirebluff canal','clifftop retreat','dragonskull summit'],
+    G: ['forest','overgrown','sunpetal','woodland','hinterland','stomping','temple garden'],
+  };
+  const found = new Set();
+  for (const { name } of cards) {
+    const n = name.toLowerCase();
+    for (const [c, keywords] of Object.entries(colorMap)) {
+      if (keywords.some(k => n.includes(k))) found.add(c);
+    }
+  }
+  if (found.size === 0) found.add('C');
+  return [...found];
+}
+
+function parseAndPreviewDeck(text) {
+  const cards = parseDecklistText(text);
+  if (cards.length === 0) {
+    document.getElementById('deckPreview').innerHTML = '<div class="placeholder-state">Paste a decklist to see<br>your deck breakdown here</div>';
+    return;
+  }
+
+  const total = cards.reduce((s, c) => s + c.count, 0);
+  const nonland = cards.filter(c => getCardType(c.name) !== 'land').reduce((s, c) => s + c.count, 0);
+  const lands = total - nonland;
+  const colors = getColors(cards);
+
+  // Mana curve (rough estimate by card ordering)
+  const curve = {};
+  let i = 0;
+  for (const card of cards) {
+    if (getCardType(card.name) === 'land') continue;
+    const cmc = Math.min(Math.floor(i / Math.max(cards.filter(c => getCardType(c.name) !== 'land').length / 6, 1)), 6);
+    curve[cmc] = (curve[cmc] || 0) + card.count;
+    i++;
+  }
+
+  const maxCurve = Math.max(...Object.values(curve), 1);
+
+  let curveHTML = '';
+  for (let c = 0; c <= 6; c++) {
+    const count = curve[c] || 0;
+    const pct = (count / maxCurve) * 68;
+    curveHTML += `<div class="curve-bar-wrap">
+      <div class="curve-bar-count">${count || ''}</div>
+      <div class="curve-bar" style="height:${pct}px"></div>
+      <div class="curve-label">${c === 6 ? '6+' : c}</div>
+    </div>`;
+  }
+
+  const colorPips = colors.map(c => `<div class="color-pip pip-${c}">${c === 'C' ? '◇' : c}</div>`).join('');
+
+  const cardTypes = {
+    creature: cards.filter(c => getCardType(c.name) === 'creature'),
+    spell: cards.filter(c => getCardType(c.name) === 'spell'),
+    land: cards.filter(c => getCardType(c.name) === 'land'),
+  };
+
+  let cardListHTML = '<div class="card-list">';
+  for (const [type, group] of Object.entries(cardTypes)) {
+    for (const card of group) {
+      const tag = type === 'creature' ? 'Creature' : type === 'land' ? 'Land' : 'Spell';
+      cardListHTML += `<div class="card-row">
+        <span class="card-count">${card.count}</span>
+        <span class="card-name">${card.name}</span>
+        <span class="card-type-tag tag-${type}">${tag}</span>
+      </div>`;
+    }
+  }
+  cardListHTML += '</div>';
+
+  document.getElementById('deckPreview').innerHTML = `
+    <div class="deck-stats">
+      <div class="stat-pill">
+        <div class="stat-num">${total}</div>
+        <div class="stat-label">Total Cards</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num">${lands}</div>
+        <div class="stat-label">Lands</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num">${cardTypes.creature.length}</div>
+        <div class="stat-label">Creatures</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num">${cardTypes.spell.length}</div>
+        <div class="stat-label">Spells</div>
+      </div>
+    </div>
+    <div style="font-family:'Cinzel',serif;font-size:11px;color:var(--text-dim);letter-spacing:0.08em;margin-bottom:6px;">MANA CURVE</div>
+    <div class="curve-chart">${curveHTML}</div>
+    <div style="font-family:'Cinzel',serif;font-size:11px;color:var(--text-dim);letter-spacing:0.08em;margin-top:14px;margin-bottom:4px;">COLORS</div>
+    <div class="color-spread">${colorPips}</div>
+    <div style="font-family:'Cinzel',serif;font-size:11px;color:var(--text-dim);letter-spacing:0.08em;margin-top:16px;margin-bottom:4px;">CARDS</div>
+    ${cardListHTML}
+  `;
+}
+
+// Scryfall type cache
+window._scryfallTypes = {};
+
+function getCardType(name) {
+  const cached = window._scryfallTypes[name.toLowerCase()];
+  if (cached) return cached;
+  return guessCardType(name);
+}
+
+async function fetchScryfallTypes(cards) {
+  const identifiers = cards.map(c => ({ name: c.name }));
+  try {
+    const resp = await fetch('https://api.scryfall.com/cards/collection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifiers })
+    });
+    const data = await resp.json();
+    const typeMap = {};
+    for (const card of (data.data || [])) {
+      const tl = (card.type_line || '').toLowerCase();
+      let type = 'spell';
+      if (tl.includes('land')) type = 'land';
+      else if (tl.includes('creature') || tl.includes('planeswalker')) type = 'creature';
+      typeMap[card.name.toLowerCase()] = type;
+    }
+    return typeMap;
+  } catch(e) {
+    return {};
+  }
+}
+
+async function analyzeDeck() {
+  const text = document.getElementById('decklist').value.trim();
+  if (!text) {
+    alert('Please paste a decklist first.');
+    return;
+  }
+  const cards = parseDecklistText(text);
+  if (cards.length === 0) {
+    alert('Could not parse the decklist. Please check the format.');
+    return;
+  }
+
+  parseAndPreviewDeck(text);
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Looking up cards...';
+
+  document.getElementById('analysisOutput').innerHTML = `
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <div>Looking up card data via Scryfall...</div>
+    </div>
+  `;
+
+  const scryfallTypes = await fetchScryfallTypes(cards);
+  window._scryfallTypes = scryfallTypes;
+  parseAndPreviewDeck(text);
+
+  btn.textContent = '⏳ Analyzing...';
+  document.getElementById('analysisOutput').innerHTML = `
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <div>Consulting the oracle...</div>
+    </div>
+  `;
+
+  const deckSummary = cards.map(c => `${c.count}x ${c.name}`).join('\n');
+  const total = cards.reduce((s, c) => s + c.count, 0);
+  const lands = cards.filter(c => getCardType(c.name) === 'land').reduce((s, c) => s + c.count, 0);
+
+  const prompt = `You are an expert Magic: The Gathering deck builder with deep knowledge of competitive play, card synergies, and deckbuilding theory.
+
+Analyze this ${selectedFormat} deck:
+
+${deckSummary}
+
+Total: ${total} cards (${lands} lands)
+
+Provide a detailed analysis in this EXACT JSON format (no markdown, just JSON):
+
+{
+  "archetype": "Name of the deck archetype",
+  "grade": "A/B/C/D/F letter grade",
+  "overview": "2-3 sentence summary of the deck's strategy and current power level in ${selectedFormat}",
+  "scores": {
+    "consistency": 85,
+    "speed": 70,
+    "interaction": 60,
+    "synergy": 75,
+    "manaBase": 80
+  },
+  "strengths": ["strength 1", "strength 2", "strength 3"],
+  "weaknesses": ["weakness 1", "weakness 2", "weakness 3"],
+  "swaps": [
+    {
+      "remove": "Card Name (count)",
+      "add": "Card Name (count)",
+      "reason": "Brief explanation why this swap improves the deck"
+    }
+  ],
+  "manabaseNote": "Specific advice about the mana base",
+  "metaNote": "How this deck performs in the current ${selectedFormat} meta",
+  "sideboard": ["Card 1 x4", "Card 2 x3", "Card 3 x2", "Card 4 x2", "Card 5 x2", "Card 6 x3"]
+}
+
+Provide exactly 3 swap suggestions, 3 sideboard cards strategies. All scores should be integers 0-100. Grade is a single letter A through F.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    const data = await response.json();
+    const rawText = data.content.map(b => b.text || '').join('');
+
+    let analysis;
+    try {
+      const clean = rawText.replace(/```json|```/g, '').trim();
+      analysis = JSON.parse(clean);
+    } catch(e) {
+      throw new Error('Could not parse analysis. Raw: ' + rawText.substring(0, 200));
+    }
+
+    renderAnalysis(analysis);
+  } catch(err) {
+    document.getElementById('analysisOutput').innerHTML = `
+      <div class="error-msg">
+        <strong>Analysis failed.</strong><br>
+        ${err.message || 'Could not connect to the AI. Please try again.'}
+      </div>
+    `;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✦ Analyze & Optimize Deck';
+  }
+}
+
+function scoreColor(val) {
+  if (val >= 80) return '#27ae60';
+  if (val >= 60) return '#c9a84c';
+  return '#c0392b';
+}
+
+function renderAnalysis(a) {
+  const swapsHTML = (a.swaps || []).map(s => `
+    <div class="swap-card">
+      <div class="swap-arrow">⟳</div>
+      <div class="swap-details">
+        <div class="swap-out">− ${s.remove}</div>
+        <div class="swap-in">+ ${s.add}</div>
+        <div class="swap-reason">${s.reason}</div>
+      </div>
+    </div>
+  `).join('');
+
+  const scoresHTML = Object.entries(a.scores || {}).map(([key, val]) => `
+    <div class="score-row">
+      <div class="score-label">${key.charAt(0).toUpperCase() + key.slice(1)}</div>
+      <div class="score-track"><div class="score-fill" style="width:${val}%;background:linear-gradient(to right,${scoreColor(val)}88,${scoreColor(val)})"></div></div>
+      <div class="score-val">${val}</div>
+    </div>
+  `).join('');
+
+  const sideboardHTML = (a.sideboard || []).map(s => `<li>${s}</li>`).join('');
+
+  document.getElementById('analysisOutput').innerHTML = `
+    <div class="analysis-grid">
+      <div class="analysis-section">
+        <h3>Verdict</h3>
+        <div class="grade-badge">${a.grade || '?'}</div>
+        <div style="font-family:'Cinzel',serif;font-size:13px;color:var(--gold-dim);margin-bottom:10px">${a.archetype || ''}</div>
+        <p>${a.overview || ''}</p>
+      </div>
+
+      <div class="analysis-section">
+        <h3>Scores</h3>
+        <div class="score-bar-wrap">${scoresHTML}</div>
+      </div>
+
+      <div class="analysis-section">
+        <h3>Strengths</h3>
+        <ul>${(a.strengths || []).map(s => `<li>${s}</li>`).join('')}</ul>
+      </div>
+
+      <div class="analysis-section">
+        <h3>Weaknesses</h3>
+        <ul>${(a.weaknesses || []).map(w => `<li>${w}</li>`).join('')}</ul>
+      </div>
+
+      <div class="analysis-section section-full">
+        <h3>Recommended Swaps</h3>
+        ${swapsHTML || '<p style="color:var(--text-dim);font-style:italic">No swaps suggested — deck looks solid!</p>'}
+      </div>
+
+      <div class="analysis-section">
+        <h3>Mana Base</h3>
+        <p>${a.manabaseNote || ''}</p>
+      </div>
+
+      <div class="analysis-section">
+        <h3>Meta Position</h3>
+        <p>${a.metaNote || ''}</p>
+      </div>
+
+      <div class="analysis-section">
+        <h3>Sideboard Suggestions</h3>
+        <ul>${sideboardHTML}</ul>
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
